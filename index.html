@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>LocalGreenzMarket | Wellness Made Easy</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { 
+                        sans: ['Inter', 'sans-serif']
+                    },
+                    colors: {
+                        forest: { DEFAULT: '#064e3b', light: '#047857' },
+                        mint: { DEFAULT: '#dcfce7', light: '#f0fdf4', dark: '#bbf7d0' },
+                        slate: { 800: '#1e293b', 900: '#0f172a' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
+        body { background-color: #f0fdf4; color: #1e293b; overflow-x: hidden; min-height: 100dvh; display: flex; flex-direction: column; }
+        
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        ::-webkit-scrollbar { width: 4px; height: 4px; display: none; }
+        
+        /* Sticky Navbar */
+        nav { z-index: 100; transition: all 0.3s ease; }
+        nav.scrolled { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); box-shadow: 0 4px 20px rgba(6, 78, 59, 0.05); border-bottom: 1px solid rgba(6, 78, 59, 0.1); }
+        
+        /* Cart Badge */
+        .cart-badge { position: absolute; top: -6px; right: -8px; background-color: #064e3b; color: white; font-size: 10px; font-weight: 700; height: 18px; width: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; opacity: 0; transform: scale(0); transition: all 0.3s ease; border: 2px solid white; }
+        .cart-badge.visible { opacity: 1; transform: scale(1); }
+        .cart-pulse { animation: cartPop 0.4s; }
+        @keyframes cartPop { 0% { transform: scale(1); } 50% { transform: scale(1.4); } 100% { transform: scale(1); } }
+
+        /* Toast Notification */
+        #toast { position: fixed; top: 80px; left: 50%; transform: translateX(-50%) translateY(-50px); background: #064e3b; color: white; padding: 12px 24px; border-radius: 99px; font-size: 12px; font-weight: 600; z-index: 9999; opacity: 0; display: flex; align-items: center; gap: 8px; transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1); box-shadow: 0 10px 30px rgba(6, 78, 59, 0.2); }
+        #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+        /* Product Cards */
+        .product-card { background: white; transition: all 0.3s ease; border: 1px solid rgba(6, 78, 59, 0.05); }
+        .product-card:hover { transform: translateY(-6px); box-shadow: 0 20px 40px rgba(6, 78, 59, 0.08); border-color: rgba(6, 78, 59, 0.15); }
+        
+        /* Category Filters */
+        .filter-btn { transition: all 0.2s ease; }
+        .filter-btn.active { background-color: #064e3b; color: white; border-color: #064e3b; }
+        
+        /* Image Placeholder styling */
+        .img-placeholder { background: linear-gradient(135deg, #dcfce7, #f0fdf4); display: flex; align-items: center; justify-content: center; color: #047857; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <div id="toast"><i class="fas fa-leaf text-mint"></i> <span id="toast-msg">Added to Basket</span></div>
+    
+    <div id="honey-cart-overlay" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[105] hidden opacity-0 transition-opacity duration-300" onclick="toggleHoneyCart()"></div>
+    <div id="honey-cart" class="fixed top-0 right-0 w-full md:w-[400px] h-full bg-white z-[110] translate-x-full transition-transform duration-300 shadow-2xl flex flex-col border-l border-mint">
+        
+        <div class="bg-forest p-6 text-white flex justify-between items-center shrink-0">
+            <div class="flex items-center gap-3">
+                <i class="fas fa-shopping-basket text-mint text-xl"></i>
+                <h2 class="font-sans text-xl font-bold tracking-tight">Your Basket</h2>
+            </div>
+            <button onclick="toggleHoneyCart()" class="w-8 h-8 flex items-center justify-center bg-white/10 hover:bg-white/20 rounded-full transition text-white">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <div class="flex items-center justify-between px-6 pt-5 shrink-0">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide" id="cart-count-header">0 Items</span>
+            <button onclick="clearCart()" class="text-[10px] font-bold text-red-600 bg-red-50 px-3 py-1.5 border border-red-100 hover:bg-red-100 transition rounded-full">Empty Basket</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto hide-scrollbar flex flex-col pt-4">
+            <div id="cart-items-container" class="px-6 flex flex-col gap-4">
+                </div>
+            
+            <div id="cart-total-section" class="px-6 pb-6 hidden flex-col gap-4 mt-auto pt-6">
+                <div class="flex justify-between items-center border-t border-mint-dark pt-5">
+                    <span class="text-sm font-bold text-slate-500 uppercase tracking-wide">Total</span>
+                    <span id="cart-total" class="text-2xl font-bold text-forest leading-none">KSH 0</span>
+                </div>
+                
+                <button onclick="checkoutCart()" class="w-full bg-[#25D366] text-white py-4 rounded-xl font-bold tracking-wide hover:bg-[#20bd5a] transition-all active:scale-95 shadow-lg shadow-green-500/20 flex justify-center items-center gap-2">
+                    <i class="fab fa-whatsapp text-xl"></i> Finalize via WhatsApp
+                </button>
+            </div>
+        </div>
+
+        <div class="p-4 border-t border-slate-100 bg-slate-50 shrink-0 z-20 flex justify-center">
+            <a href="https://www.whats-cart.com/" target="_blank" class="flex items-center gap-1.5 group cursor-pointer opacity-50 hover:opacity-100 transition-opacity">
+                <span class="font-sans text-[9px] text-forest uppercase tracking-widest font-bold m-0 group-hover:text-black transition-colors">POWERED BY</span>
+                <div class="w-5 h-5 bg-forest flex items-center justify-center rounded-[4px] shadow-sm group-hover:scale-110 transition-transform"><i class="fas fa-shopping-cart text-white text-[9px]"></i></div>
+            </a>
+        </div>
+    </div>
+
+    <nav id="navbar" class="fixed top-0 w-full flex justify-between items-center px-6 md:px-12 py-4 bg-mint-light">
+        <div class="flex items-center gap-3 cursor-pointer group" onclick="window.scrollTo(0,0)">
+            <div class="w-10 h-10 bg-forest rounded-xl flex items-center justify-center shadow-md group-hover:rotate-12 transition-transform">
+                <i class="fas fa-leaf text-mint text-xl"></i>
+            </div>
+            <span class="text-xl md:text-2xl font-bold tracking-tight text-forest hidden sm:block">LocalGreenz</span>
+        </div>
+        
+        <div class="hidden md:flex flex-1 max-w-md mx-8 relative">
+            <input type="text" placeholder="Search organic produce, smoothies..." class="w-full bg-white border border-mint-dark rounded-full py-2.5 pl-5 pr-10 text-sm focus:outline-none focus:border-forest focus:ring-1 focus:ring-forest text-slate-800 shadow-sm transition-all">
+            <i class="fas fa-search absolute right-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+        </div>
+
+        <div class="flex items-center gap-6">
+            <div class="hidden lg:flex gap-6 text-sm font-semibold tracking-wide text-forest">
+                <a href="#marketplace" class="hover:text-forest-light transition cursor-pointer">Menu</a>
+                <a href="#" class="hover:text-forest-light transition cursor-pointer">About</a>
+            </div>
+            <button onclick="toggleHoneyCart()" class="text-2xl p-2 relative flex items-center text-forest hover:text-forest-light transition" id="cart-icon">
+                <i class="fas fa-shopping-basket"></i>
+                <div id="cart-badge" class="cart-badge">0</div>
+            </button>
+        </div>
+    </nav>
+
+    <main class="z-10 relative flex-1 flex flex-col w-full pt-[80px]">
+
+        <section class="max-w-7xl mx-auto w-full px-6 md:px-12 py-10 md:py-20 flex flex-col md:flex-row items-center justify-between gap-12">
+            <div class="w-full md:w-1/2 flex flex-col items-start text-left z-20">
+                <div class="inline-flex items-center gap-2 bg-white border border-mint-dark px-4 py-1.5 rounded-full mb-6 shadow-sm">
+                    <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                    <span class="text-xs font-bold text-forest uppercase tracking-widest">Fresh in Kileleshwa</span>
+                </div>
+                <h1 class="text-5xl md:text-7xl font-bold text-slate-900 leading-[1.1] tracking-tight mb-6">
+                    Wellness <br><span class="text-forest">Made Easy.</span>
+                </h1>
+                <p class="text-base md:text-lg text-slate-600 max-w-lg mb-10 font-medium leading-relaxed">
+                    Cold-pressed juices, daily wellness shots, and organic farm produce delivered straight to your door.
+                </p>
+                <div class="flex items-center gap-4">
+                    <a href="#marketplace" class="bg-forest text-white rounded-full px-8 py-4 text-sm font-bold tracking-wide hover:bg-forest-light transition-all shadow-lg shadow-forest/20 flex items-center gap-3">
+                        Shop Now <i class="fas fa-arrow-down"></i>
+                    </a>
+                </div>
+            </div>
+
+            <div class="w-full md:w-1/2 h-[400px] md:h-[500px] img-placeholder rounded-3xl shadow-xl relative overflow-hidden group">
+                <i class="fas fa-glass-water text-8xl opacity-20 group-hover:scale-110 transition-transform duration-700"></i>
+                <div class="absolute bottom-6 right-6 bg-white/90 backdrop-blur px-4 py-3 rounded-2xl shadow-lg border border-white/50 flex items-center gap-3">
+                    <div class="w-10 h-10 bg-mint rounded-full flex items-center justify-center text-forest">
+                        <i class="fas fa-star"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-slate-800">Best Seller</p>
+                        <p class="text-[10px] text-slate-500 font-medium">The Greenie Smoothie</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="border-y border-mint-dark bg-white py-4 overflow-hidden flex whitespace-nowrap">
+            <div class="animate-marquee flex gap-12 items-center text-sm font-bold text-forest tracking-widest uppercase">
+                <span><i class="fas fa-check-circle text-mint-dark mr-2"></i> 100% Organic</span>
+                <span><i class="fas fa-check-circle text-mint-dark mr-2"></i> Pressed Daily</span>
+                <span><i class="fas fa-check-circle text-mint-dark mr-2"></i> Locally Sourced</span>
+                <span><i class="fas fa-check-circle text-mint-dark mr-2"></i> No Added Sugar</span>
+                <span><i class="fas fa-check-circle text-mint-dark mr-2"></i> 100% Organic</span>
+                <span><i class="fas fa-check-circle text-mint-dark mr-2"></i> Pressed Daily</span>
+            </div>
+        </section>
+
+        <section id="marketplace" class="max-w-7xl mx-auto w-full px-6 md:px-12 py-16 md:py-24">
+            
+            <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
+                <div>
+                    <h2 class="text-3xl md:text-4xl font-bold text-slate-900 mb-3 tracking-tight">Fresh Marketplace</h2>
+                    <p class="text-slate-500 font-medium">Explore our categories of natural goodness.</p>
+                </div>
+                
+                <div class="flex flex-wrap gap-2" id="filter-container">
+                    <button onclick="filterCategory('All')" class="filter-btn active border border-mint-dark text-slate-700 bg-white px-5 py-2.5 rounded-full text-xs font-bold tracking-wide">All</button>
+                    <button onclick="filterCategory('Drinks')" class="filter-btn border border-mint-dark text-slate-700 bg-white px-5 py-2.5 rounded-full text-xs font-bold tracking-wide">Drinks</button>
+                    <button onclick="filterCategory('Produce')" class="filter-btn border border-mint-dark text-slate-700 bg-white px-5 py-2.5 rounded-full text-xs font-bold tracking-wide">Produce</button>
+                    <button onclick="filterCategory('Wellness')" class="filter-btn border border-mint-dark text-slate-700 bg-white px-5 py-2.5 rounded-full text-xs font-bold tracking-wide">Wellness Shots</button>
+                    <button onclick="filterCategory('Restock')" class="filter-btn border border-mint-dark text-slate-700 bg-white px-5 py-2.5 rounded-full text-xs font-bold tracking-wide">Pantry Restock</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" id="grid-container">
+                </div>
+
+        </section>
+    </main>
+
+    <footer class="bg-forest text-mint-light py-12 px-6 border-t border-forest-light">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
+            <div class="flex items-center gap-3">
+                <i class="fas fa-leaf text-2xl"></i>
+                <span class="text-xl font-bold tracking-tight">LocalGreenz</span>
+            </div>
+            <p class="text-sm font-medium opacity-80">Kileleshwa, Nairobi • Wellness Made Easy</p>
+        </div>
+    </footer>
+
+    <script>
+        // LOCALGREENZ MARKETPLACE DATA
+        const products = [
+            { id: 1, name: 'The Greenie Smoothie', category: 'Drinks', price: 500, icon: 'fa-glass-water', desc: 'Spinach, kale, green apple, ginger, and a hint of lemon. Cold-pressed daily.' },
+            { id: 2, name: 'Ginger Turmeric Shot', category: 'Wellness', price: 250, icon: 'fa-vial', desc: 'A 60ml potent immunity booster to kickstart your morning.' },
+            { id: 3, name: 'Organic Kale Bundle', category: 'Produce', price: 150, icon: 'fa-leaf', desc: 'Freshly harvested organic curly kale from local Kileleshwa farms.' },
+            { id: 4, name: 'Hass Avocados (x3)', category: 'Produce', price: 200, icon: 'fa-seedling', desc: 'Three perfectly ripe, buttery Hass avocados.' },
+            { id: 5, name: 'Charcoal Detox Lemonade', category: 'Drinks', price: 450, icon: 'fa-bottle-water', desc: 'Activated charcoal, raw honey, and fresh lemons. Deep cleanse.' },
+            { id: 6, name: 'Moringa Powder (200g)', category: 'Restock', price: 800, icon: 'fa-jar', desc: 'Pure organic moringa leaf powder. Perfect for smoothies and teas.' },
+            { id: 7, name: 'Beetroot Radiance Juice', category: 'Drinks', price: 450, icon: 'fa-glass-water', desc: 'Beetroot, carrot, apple, and ginger for glowing skin.' },
+            { id: 8, name: 'Apple Cider Vinegar', category: 'Restock', price: 1200, icon: 'fa-wine-bottle', desc: 'Raw, unfiltered ACV with the "mother". 500ml bottle.' }
+        ];
+
+        let cart = JSON.parse(localStorage.getItem('localgreenz_cart')) || []; 
+        let currentFilter = 'All';
+
+        // Sticky Navbar Effect
+        window.addEventListener('scroll', () => {
+            const nav = document.getElementById('navbar');
+            if (window.scrollY > 20) {
+                nav.classList.add('scrolled');
+            } else {
+                nav.classList.remove('scrolled');
+            }
+        });
+
+        document.addEventListener("DOMContentLoaded", () => {
+            renderGrid();
+            updateCartUI();
+        });
+
+        // Toggle Sidebar Cart
+        let isCartOpen = false;
+        function toggleHoneyCart() {
+            const overlay = document.getElementById('honey-cart-overlay');
+            const cartPanel = document.getElementById('honey-cart');
+
+            if (!isCartOpen) {
+                overlay.classList.remove('hidden');
+                setTimeout(() => { overlay.classList.remove('opacity-0'); overlay.classList.add('opacity-100'); cartPanel.classList.remove('translate-x-full'); }, 10);
+                document.body.style.overflow = 'hidden';
+                isCartOpen = true;
+            } else {
+                overlay.classList.remove('opacity-100');
+                overlay.classList.add('opacity-0');
+                cartPanel.classList.add('translate-x-full');
+                setTimeout(() => { overlay.classList.add('hidden'); }, 300);
+                document.body.style.overflow = 'auto';
+                isCartOpen = false;
+            }
+        }
+
+        // Category Filtering
+        function filterCategory(category) {
+            currentFilter = category;
+            
+            // Update button styles
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if(btn.innerText.includes(category) || (category === 'All' && btn.innerText === 'All')) {
+                    btn.classList.add('active');
+                }
+            });
+
+            renderGrid();
+        }
+
+        // Render Products
+        function renderGrid() { 
+            const container = document.getElementById('grid-container'); 
+            container.innerHTML = ''; 
+
+            const filteredProducts = currentFilter === 'All' 
+                ? products 
+                : products.filter(p => p.category === currentFilter);
+
+            if(filteredProducts.length === 0) {
+                container.innerHTML = '<div class="col-span-full text-center py-20 text-slate-400 font-bold tracking-widest uppercase">No items found.</div>';
+                return;
+            }
+
+            filteredProducts.forEach((p) => { 
+                container.innerHTML += `
+                    <div class="product-card flex flex-col rounded-2xl p-4 overflow-hidden relative">
+                        <div class="w-full h-48 img-placeholder rounded-xl mb-4">
+                            <i class="fas ${p.icon} text-4xl opacity-50"></i>
+                        </div>
+                        
+                        <div class="flex flex-col flex-1">
+                            <p class="text-[10px] font-bold text-forest uppercase tracking-widest mb-1">${p.category}</p>
+                            <h3 class="font-bold text-lg leading-tight mb-2 text-slate-900">${p.name}</h3>
+                            <p class="text-xs text-slate-500 leading-relaxed mb-6 font-medium flex-1">${p.desc}</p>
+                            
+                            <div class="w-full flex items-center justify-between mt-auto">
+                                <span class="text-slate-900 text-lg font-bold tracking-tight">KSH ${p.price.toLocaleString()}</span>
+                                <button onclick="quickAddToCart(${p.id})" class="w-10 h-10 rounded-full bg-mint hover:bg-forest text-forest hover:text-white transition-colors flex items-center justify-center shadow-sm">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>`; 
+            }); 
+        }
+
+        function quickAddToCart(id) {
+            const prod = products.find(p => p.id === id);
+            const existing = cart.find(i => i.id === prod.id);
+            
+            if(existing) { 
+                existing.qty += 1; 
+            } else { 
+                cart.push({ ...prod, qty: 1 }); 
+            }
+            
+            localStorage.setItem('localgreenz_cart', JSON.stringify(cart)); 
+            updateCartUI(); 
+            
+            showToast(`Added to Basket`); 
+            const cartIcons = document.querySelectorAll('.cart-badge'); 
+            cartIcons.forEach(icon => {
+                icon.classList.remove('cart-pulse'); 
+                void icon.offsetWidth; 
+                icon.classList.add('cart-pulse');
+            });
+        }
+
+        function updateCartQty(id, change) { 
+            const item = cart.find(item => item.id === id); 
+            if (!item) return;
+            item.qty += change;
+            if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
+            localStorage.setItem('localgreenz_cart', JSON.stringify(cart)); 
+            updateCartUI(); 
+        }
+
+        function removeFromCart(id) { 
+            cart = cart.filter(item => item.id !== id); 
+            localStorage.setItem('localgreenz_cart', JSON.stringify(cart)); 
+            updateCartUI(); 
+        }
+        
+        function clearCart() { 
+            cart = []; 
+            localStorage.setItem('localgreenz_cart', JSON.stringify(cart)); 
+            updateCartUI(); 
+        }
+
+        function updateCartUI() { 
+            const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+            
+            const badges = document.querySelectorAll('.cart-badge'); 
+            badges.forEach(badge => {
+                if (totalQty > 0) { badge.innerText = totalQty; badge.classList.add('visible'); } 
+                else { badge.classList.remove('visible'); } 
+            });
+            
+            document.getElementById('cart-count-header').innerText = totalQty === 1 ? '1 Item' : `${totalQty} Items`; 
+            
+            const container = document.getElementById('cart-items-container'); 
+            const totalSection = document.getElementById('cart-total-section');
+
+            container.innerHTML = ''; let totalKsh = 0; 
+
+            if(cart.length === 0) { 
+                container.innerHTML = `
+                    <div class="text-center py-20 flex flex-col items-center justify-center">
+                        <div class="w-16 h-16 bg-mint-light rounded-full flex items-center justify-center text-mint-dark mb-4">
+                            <i class="fas fa-shopping-basket text-2xl"></i>
+                        </div>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Your basket is empty</p>
+                    </div>`; 
+                totalSection.classList.add('hidden');
+                totalSection.classList.remove('flex');
+            } else { 
+                totalSection.classList.remove('hidden');
+                totalSection.classList.add('flex');
+
+                cart.forEach(item => { 
+                    totalKsh += (item.price * item.qty); 
+
+                    container.innerHTML += `
+                    <div class="bg-white p-3 flex items-center justify-between border-b border-slate-100 last:border-0">
+                        <div class="flex items-center gap-4 w-full pr-2">
+                            <div class="w-12 h-12 bg-mint-light text-forest rounded-lg flex items-center justify-center shrink-0">
+                                <i class="fas ${item.icon}"></i>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="font-bold text-sm text-slate-800 mb-1 leading-none">${item.name}</h4>
+                                <p class="text-[11px] font-semibold text-forest mb-2">KSH ${(item.price * item.qty).toLocaleString()}</p>
+                                <div class="flex items-center gap-3 bg-slate-50 w-fit px-2 py-1 rounded-full border border-slate-200">
+                                    <button onclick="updateCartQty(${item.id}, -1)" class="w-5 h-5 rounded-full text-slate-500 hover:bg-white hover:shadow-sm flex items-center justify-center transition-all"><i class="fas fa-minus text-[8px]"></i></button>
+                                    <span class="text-xs font-bold w-4 text-center text-slate-800">${item.qty}</span>
+                                    <button onclick="updateCartQty(${item.id}, 1)" class="w-5 h-5 rounded-full text-slate-500 hover:bg-white hover:shadow-sm flex items-center justify-center transition-all"><i class="fas fa-plus text-[8px]"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                        <button onclick="removeFromCart(${item.id})" class="w-8 h-8 flex items-center justify-center text-slate-300 hover:text-red-500 transition-colors"><i class="fas fa-trash-alt text-xs"></i></button>
+                    </div>`; 
+                }); 
+            } 
+            document.getElementById('cart-total').innerText = `KSH ${totalKsh.toLocaleString()}`; 
+        }
+
+        function checkoutCart() { 
+            if(cart.length === 0) return showToast("Basket is empty!"); 
+            let totalKsh = 0; 
+            let msg = '🌿 *NEW LOCALGREENZ ORDER*\n\nHello, I would like to place an order for the following items:\n\n'; 
+            
+            cart.forEach(item => { 
+                totalKsh += (item.price * item.qty); 
+                msg += `🛒 ${item.qty}x ${item.name} = KSH ${(item.price * item.qty).toLocaleString()}\n`; 
+            }); 
+            
+            msg += `\n💰 *Total Order Value: KSH ${totalKsh.toLocaleString()}*\n\nPlease let me know the delivery and payment options. Thank you!`;
+            
+            // Client specified WhatsApp Number
+            window.open('https://wa.me/254711915535?text=' + encodeURIComponent(msg), '_blank'); 
+        }
+
+        function showToast(message) { 
+            const toast = document.getElementById('toast'); 
+            toast.querySelector('#toast-msg').innerText = message; 
+            toast.classList.add('show'); 
+            setTimeout(() => { toast.classList.remove('show'); }, 2000); 
+        }
+
+        // Add CSS keyframe for scrolling highlight bar
+        const style = document.createElement('style');
+        style.innerHTML = `
+            .animate-marquee { animation: marquee 25s linear infinite; }
+            @keyframes marquee { 0% { transform: translateX(0%); } 100% { transform: translateX(-50%); } }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
